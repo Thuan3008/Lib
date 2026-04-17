@@ -1,0 +1,32 @@
+🎯 2. Firebase Auth (đăng nhập)
+
+👉 Thêm login:
+
+Email/password hoặc Google
+🔥 Demo:
+user A chỉ thấy todo của mình
+user B khác dữ liệu
+
+👉 giảng viên rất thích phần này
+
+🎯 3. Cloud Messaging (FCM)
+
+👉 Thay vì local notification → dùng Firebase push
+
+🔥 Demo:
+gửi notification từ Firebase console
+điện thoại nhận ngay
+
+👉 nói được:
+
+"Server push notification realtime"
+
+🎯 4. Cloud Storage (nếu muốn nâng cấp)
+
+👉 Cho phép:
+
+upload ảnh cho todo
+Demo:
+thêm task có ảnh
+ảnh lưu cloud, không mất khi đổi máy
+Chỉ t làm 3 cái này vào bài có sẵn cái
