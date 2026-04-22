@@ -149,4 +149,11 @@ class TodoProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
   }
+
+ void clearData() {
+    _todos = [];
+    _error = null;
+    notifyListeners();
+  }
 }
+

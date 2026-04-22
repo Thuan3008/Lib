@@ -1,9 +1,12 @@
 // lib/screens/add_edit_todo_screen.dart
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:intl/intl.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../models/todo_model.dart';
 import '../services/todo_provider.dart';
 import '../services/notification_service.dart';
@@ -28,6 +31,11 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
   DateTime? _scheduledTime; // Ngày + giờ thực hiện
   bool _isEditing = false;
 
+  // ── Biến xử lý ảnh ──
+  File? _imageFile;
+  String? _existingImageUrl;
+  bool _isUploadingImage = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +47,7 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
       _category = widget.todo!.category;
       _dueDate = widget.todo!.dueDate;
       _scheduledTime = widget.todo!.scheduledTime;
+      _existingImageUrl = widget.todo!.imageUrl; // Load ảnh cũ nếu có
     } else {
       _priority = TodoPriority.medium;
       _category = TodoCategory.personal;
@@ -50,6 +59,36 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
     _titleController.dispose();
     _descController.dispose();
     super.dispose();
+  }
+
+  // ── Hàm chọn ảnh từ thư viện ──
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70, // Giảm dung lượng ảnh để upload nhanh hơn
+    );
+    
+    if (pickedFile != null) {
+      setState(() {
+        _imageFile = File(pickedFile.path);
+        _existingImageUrl = null; // Bỏ ảnh cũ nếu chọn ảnh mới
+      });
+    }
+  }
+
+  // ──Hàm upload ảnh lên Firebase Storage ──
+  Future<String?> _uploadImageToFirebase(File image) async {
+    try {
+      String fileName = 'todo_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      Reference ref = FirebaseStorage.instance.ref().child('todo_images/$fileName');
+      
+      await ref.putFile(image);
+      return await ref.getDownloadURL();
+    } catch (e) {
+      debugPrint("Lỗi upload ảnh: $e");
+      return null;
+    }
   }
 
   @override
@@ -100,6 +139,12 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
             ),
             const SizedBox(height: 16),
 
+            // ── Khung đính kèm ảnh ──
+            _buildSectionLabel('Đính kèm ảnh (Tùy chọn)'),
+            const SizedBox(height: 8),
+            _buildImagePicker(),
+            const SizedBox(height: 16),
+
             // Priority
             _buildSectionLabel('Mức độ ưu tiên'),
             const SizedBox(height: 8),
@@ -118,7 +163,7 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
             _buildDueDatePicker(context),
             const SizedBox(height: 16),
 
-            // ── MỚI: Thời gian thực hiện + notification ──
+            // Scheduled Time
             _buildSectionLabel('⏰ Thời gian thực hiện'),
             const SizedBox(height: 4),
             Text(
@@ -135,22 +180,91 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
             // Submit button
             Consumer<TodoProvider>(
               builder: (context, provider, _) {
+                bool isLoading = provider.isLoading || _isUploadingImage;
                 return ElevatedButton(
-                  onPressed: provider.isLoading ? null : _submit,
-                  child: provider.isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
+                  onPressed: isLoading ? null : _submit,
+                  child: isLoading
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(_isUploadingImage ? 'Đang tải ảnh lên...' : 'Đang xử lý...')
+                          ],
                         )
                       : Text(_isEditing ? 'Cập nhật' : 'Thêm công việc'),
                 );
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  // ── Widget Hiển thị khu vực chọn ảnh ──
+  Widget _buildImagePicker() {
+    final bool hasImage = _imageFile != null || _existingImageUrl != null;
+
+    return GestureDetector(
+      onTap: _pickImage,
+      child: Container(
+        height: 150,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: hasImage ? const Color(0xFF6C63FF) : const Color(0xFFE8E7F0),
+            width: hasImage ? 2 : 1,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (!hasImage)
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add_photo_alternate_outlined, size: 40, color: Colors.grey.shade400),
+                    const SizedBox(height: 8),
+                    Text('Bấm vào đây để chọn ảnh', style: TextStyle(color: Colors.grey.shade500)),
+                  ],
+                ),
+              if (_imageFile != null)
+                Image.file(_imageFile!, width: double.infinity, fit: BoxFit.cover),
+              if (_imageFile == null && _existingImageUrl != null)
+                Image.network(_existingImageUrl!, width: double.infinity, fit: BoxFit.cover),
+              if (hasImage)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: GestureDetector(
+                    onTap: () => setState(() {
+                      _imageFile = null;
+                      _existingImageUrl = null;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.close, color: Colors.white, size: 18),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -308,7 +422,6 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
     );
   }
 
-  // ── MỚI: Widget chọn thời gian thực hiện (ngày + giờ) ──────────
   Widget _buildScheduledTimePicker(BuildContext context) {
     final bool hasSchedule = _scheduledTime != null;
     final bool isPast =
@@ -469,16 +582,14 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
     }
   }
 
-  // ── MỚI: Chọn ngày VÀ giờ cho scheduledTime ─────────────────
   Future<void> _pickScheduledTime(BuildContext context) async {
     final now = DateTime.now();
     final initialDate = _scheduledTime ?? now;
 
-    // Bước 1: Chọn ngày
     final pickedDate = await showDatePicker(
       context: context,
       initialDate: initialDate.isBefore(now) ? now : initialDate,
-      firstDate: now.subtract(const Duration(days: 1)), // cho phép chọn hôm nay
+      firstDate: now.subtract(const Duration(days: 1)),
       lastDate: now.add(const Duration(days: 365 * 3)),
       helpText: 'Chọn ngày thực hiện',
       builder: (context, child) {
@@ -495,7 +606,6 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
 
     if (pickedDate == null || !mounted) return;
 
-    // Bước 2: Chọn giờ
     final pickedTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(initialDate),
@@ -525,8 +635,30 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
     setState(() => _scheduledTime = combined);
   }
 
+  // ── Cập nhật hàm submit để xử lý ảnh ──
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+
+    // Bắt đầu trạng thái loading cho ảnh
+    setState(() {
+      _isUploadingImage = true;
+    });
+
+    String? finalImageUrl = _existingImageUrl; 
+
+    // Nếu người dùng có chọn ảnh mới thì upload
+    if (_imageFile != null) {
+      final uploadedUrl = await _uploadImageToFirebase(_imageFile!);
+      if (uploadedUrl != null) {
+        finalImageUrl = uploadedUrl;
+      }
+    }
+
+    setState(() {
+      _isUploadingImage = false;
+    });
+
+    if (!mounted) return;
 
     final provider = context.read<TodoProvider>();
 
@@ -539,10 +671,10 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
         dueDate: _dueDate,
         scheduledTime: _scheduledTime,
         clearScheduledTime: _scheduledTime == null,
+        imageUrl: finalImageUrl, // Truyền link ảnh vào
       );
       await provider.updateTodo(updated);
 
-      // Cập nhật notification
       if (_scheduledTime != null) {
         await NotificationService().scheduleNotification(
           todoId: updated.id,
@@ -564,10 +696,10 @@ class _AddEditTodoScreenState extends State<AddEditTodoScreen> {
         dueDate: _dueDate,
         scheduledTime: _scheduledTime,
         createdAt: DateTime.now(),
+        imageUrl: finalImageUrl, 
       );
       await provider.addTodo(newTodo);
 
-      // Đặt notification nếu có scheduledTime
       if (_scheduledTime != null) {
         await NotificationService().scheduleNotification(
           todoId: id,

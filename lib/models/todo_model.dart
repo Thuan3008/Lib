@@ -15,8 +15,9 @@ class Todo {
   final TodoCategory category;
   final DateTime createdAt;
   DateTime? dueDate;
-  DateTime? scheduledTime; // Thời gian thực hiện (ngày + giờ cụ thể)
+  DateTime? scheduledTime;
   final String? userId;
+  final String? imageUrl; 
 
   Todo({
     required this.id,
@@ -29,6 +30,7 @@ class Todo {
     this.dueDate,
     this.scheduledTime,
     this.userId,
+    this.imageUrl, 
   });
 
   Map<String, dynamic> toFirestore() {
@@ -40,9 +42,9 @@ class Todo {
       'category': category.name,
       'createdAt': Timestamp.fromDate(createdAt),
       'dueDate': dueDate != null ? Timestamp.fromDate(dueDate!) : null,
-      'scheduledTime':
-          scheduledTime != null ? Timestamp.fromDate(scheduledTime!) : null,
+      'scheduledTime': scheduledTime != null ? Timestamp.fromDate(scheduledTime!) : null,
       'userId': userId,
+      'imageUrl': imageUrl, 
     };
   }
 
@@ -62,13 +64,10 @@ class Todo {
         orElse: () => TodoCategory.personal,
       ),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
-      dueDate: data['dueDate'] != null
-          ? (data['dueDate'] as Timestamp).toDate()
-          : null,
-      scheduledTime: data['scheduledTime'] != null
-          ? (data['scheduledTime'] as Timestamp).toDate()
-          : null,
+      dueDate: data['dueDate'] != null ? (data['dueDate'] as Timestamp).toDate() : null,
+      scheduledTime: data['scheduledTime'] != null ? (data['scheduledTime'] as Timestamp).toDate() : null,
       userId: data['userId'],
+      imageUrl: data['imageUrl'], 
     );
   }
 
@@ -84,6 +83,7 @@ class Todo {
     DateTime? scheduledTime,
     bool clearScheduledTime = false,
     String? userId,
+    String? imageUrl, 
   }) {
     return Todo(
       id: id ?? this.id,
@@ -94,9 +94,9 @@ class Todo {
       category: category ?? this.category,
       createdAt: createdAt ?? this.createdAt,
       dueDate: dueDate ?? this.dueDate,
-      scheduledTime:
-          clearScheduledTime ? null : scheduledTime ?? this.scheduledTime,
+      scheduledTime: clearScheduledTime ? null : scheduledTime ?? this.scheduledTime,
       userId: userId ?? this.userId,
+      imageUrl: imageUrl ?? this.imageUrl, 
     );
   }
 }

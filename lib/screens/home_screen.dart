@@ -1,7 +1,9 @@
 // lib/screens/home_screen.dart
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:todoapp/services/todo_provider.dart';
 import '../models/todo_model.dart';
 import '../services/todo_provider.dart';
 import '../widgets/todo_card.dart';
@@ -140,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildSliverAppBar(BuildContext context, TodoProvider provider) {
+ Widget _buildSliverAppBar(BuildContext context, TodoProvider provider) {
     final theme = Theme.of(context);
     return SliverAppBar(
       expandedHeight: 120,
@@ -153,6 +155,43 @@ class _HomeScreenState extends State<HomeScreen>
         collapseMode: CollapseMode.pin,
       ),
       actions: [
+        // logout
+        IconButton(
+          icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
+          tooltip: 'Đăng xuất',
+          onPressed: () async {
+            // Hiện hộp thoại xác nhận
+            bool? confirm = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Đăng xuất'),
+                content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này?'),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false), // Nút Hủy
+                    child: const Text('Hủy', style: TextStyle(color: Colors.grey)),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, true), // Nút Đồng ý
+                    child: const Text(
+                      'Đăng xuất', 
+                      style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)
+                    ),
+                  ),
+                ],
+              ),
+            );
+
+            // Nếu người dùng chọn Đồng ý -> Gọi lệnh Đăng xuất
+            if (confirm == true) {
+              context.read<TodoProvider>().clearData();
+              await FirebaseAuth.instance.signOut();
+            }
+          },
+        ),
+
+        // Xóa đã hoàn thành
         if (provider.completedCount > 0)
           IconButton(
             icon: const Icon(Icons.cleaning_services_rounded),
